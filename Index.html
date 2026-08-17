@@ -1,0 +1,381 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PUSH</title>
+<style>
+  :root {
+    --ink: #12130f;
+    --paper: #f6f4ee;
+    --iron: #3a3d34;
+    --rust: #b5482e;
+    --olive: #6b7150;
+    --line: #d8d4c6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--ink);
+    font-family: -apple-system, "SF Pro Display", "Pretendard", "Noto Sans KR", sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    background: var(--paper);
+    color: var(--ink);
+    position: relative;
+  }
+
+  /* Header */
+  .head {
+    padding: 22px 20px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1px solid var(--line);
+  }
+  .head-title {
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    color: var(--iron);
+    text-transform: uppercase;
+  }
+  .head-date {
+    font-size: 11px;
+    color: #8a8676;
+    margin-top: 4px;
+    letter-spacing: 0.02em;
+  }
+  .streak {
+    text-align: right;
+    font-size: 11px;
+    color: var(--rust);
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+
+  /* Main count display */
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 10px 20px;
+  }
+  .count-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .count-num {
+    font-size: 128px;
+    font-weight: 800;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    transition: transform 0.15s ease;
+  }
+  .count-num.pulse { transform: scale(1.06); }
+  .count-unit {
+    font-size: 18px;
+    font-weight: 600;
+    color: #8a8676;
+    letter-spacing: 0.02em;
+    padding-bottom: 14px;
+  }
+  .count-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--olive);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* Goal progress dots */
+  .dots {
+    display: flex;
+    gap: 7px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 260px;
+  }
+  .dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--line);
+    transition: background 0.2s ease;
+  }
+  .dot.filled { background: var(--rust); }
+  .dot.goal-marker { background: transparent; border: 1.5px solid var(--iron); }
+
+  /* Action buttons */
+  .actions {
+    padding: 16px 20px 20px;
+    display: flex;
+    gap: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 18px 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-add {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn-add .big { font-size: 20px; }
+  .btn-undo {
+    flex: 0 0 64px;
+    background: transparent;
+    border: 1.5px solid var(--line);
+    color: var(--iron);
+    font-size: 20px;
+    font-weight: 400;
+  }
+  .btn-undo:disabled { opacity: 0.3; }
+
+  /* Log strip */
+  .log {
+    padding: 0 20px 14px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .log::-webkit-scrollbar { display: none; }
+  .log-chip {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: #8a8676;
+    background: #efece1;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  /* Celebration flash */
+  .flash {
+    position: absolute;
+    inset: 0;
+    background: var(--rust);
+    opacity: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flash.show {
+    animation: flashPulse 0.6s ease;
+  }
+  .flash-text {
+    color: var(--paper);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  @keyframes flashPulse {
+    0% { opacity: 0; }
+    30% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .settings-btn {
+    position: absolute;
+    top: 22px; right: 20px;
+    font-size: 11px;
+    color: #b0ac9a;
+    background: none;
+    border: none;
+    letter-spacing: 0.05em;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="head">
+    <div>
+      <div class="head-title">PUSH</div>
+      <div class="head-date" id="dateLabel">-</div>
+    </div>
+    <div class="streak" id="streakLabel"></div>
+  </div>
+
+  <div class="stage">
+    <div class="flash" id="flash"><div class="flash-text" id="flashText"></div></div>
+    <div class="count-wrap">
+      <div class="count-num" id="countNum">0</div>
+      <div class="count-unit">세트</div>
+    </div>
+    <div class="count-sub" id="countSub">0개 · 목표 5–15세트</div>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="actions">
+    <button class="btn btn-undo" id="undoBtn" disabled>‹</button>
+    <button class="btn btn-add" id="addBtn">
+      <span class="big">+10</span>
+      <span>한 세트 완료</span>
+    </button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const GOAL_MIN = 5, GOAL_MAX = 15;
+  const todayKey = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  };
+  const dateLabelStr = () => {
+    const d = new Date();
+    const days = ['일','월','화','수','목','금','토'];
+    return (d.getMonth()+1) + '월 ' + d.getDate() + '일 (' + days[d.getDay()] + ')';
+  };
+
+  let state = { sets: [] }; // array of ISO timestamps for today
+
+  const countNum = document.getElementById('countNum');
+  const countSub = document.getElementById('countSub');
+  const dots = document.getElementById('dots');
+  const log = document.getElementById('log');
+  const addBtn = document.getElementById('addBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const dateLabel = document.getElementById('dateLabel');
+  const streakLabel = document.getElementById('streakLabel');
+  const flash = document.getElementById('flash');
+  const flashText = document.getElementById('flashText');
+
+  dateLabel.textContent = dateLabelStr();
+
+  async function loadToday() {
+    try {
+      const res = await window.storage.get('pushups:' + todayKey());
+      state = res ? JSON.parse(res.value) : { sets: [] };
+    } catch (e) {
+      state = { sets: [] };
+    }
+    render();
+    await computeStreak();
+  }
+
+  async function saveToday() {
+    try {
+      await window.storage.set('pushups:' + todayKey(), JSON.stringify(state));
+    } catch (e) {
+      console.error('save failed', e);
+    }
+  }
+
+  async function computeStreak() {
+    // Walk backwards from yesterday counting consecutive days with >=1 set
+    let streak = 0;
+    let d = new Date();
+    // include today if it has sets
+    if (state.sets.length > 0) streak = 1;
+    for (let i = 1; i <= 60; i++) {
+      const check = new Date();
+      check.setDate(check.getDate() - i);
+      const key = check.getFullYear() + '-' + String(check.getMonth()+1).padStart(2,'0') + '-' + String(check.getDate()).padStart(2,'0');
+      try {
+        const res = await window.storage.get('pushups:' + key);
+        if (res) {
+          const parsed = JSON.parse(res.value);
+          if (parsed.sets && parsed.sets.length > 0) {
+            streak++;
+            continue;
+          }
+        }
+      } catch (e) {}
+      break;
+    }
+    streakLabel.textContent = streak > 0 ? streak + '일 연속 🔥' : '';
+  }
+
+  function render() {
+    const n = state.sets.length;
+    countNum.textContent = n;
+    const goalText = n < GOAL_MIN
+      ? (n * 10) + '개 · 최소 ' + GOAL_MIN + '세트까지 ' + (GOAL_MIN - n) + '세트'
+      : n <= GOAL_MAX
+        ? (n * 10) + '개 · 목표 달성 구간'
+        : (n * 10) + '개 · 최대치 초과 달성!';
+    countSub.textContent = goalText;
+
+    // dots: show up to GOAL_MAX slots, filled ones, plus marker at min
+    dots.innerHTML = '';
+    for (let i = 0; i < GOAL_MAX; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot' + (i < n ? ' filled' : '') + (i === GOAL_MIN - 1 ? ' goal-marker' : '');
+      dots.appendChild(dot);
+    }
+
+    // log strip
+    log.innerHTML = '';
+    state.sets.forEach((ts, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'log-chip';
+      const t = new Date(ts);
+      chip.textContent = '#' + (i+1) + ' ' + String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0');
+      log.appendChild(chip);
+    });
+
+    undoBtn.disabled = n === 0;
+  }
+
+  function flashMessage(msg) {
+    flashText.textContent = msg;
+    flash.classList.remove('show');
+    void flash.offsetWidth;
+    flash.classList.add('show');
+  }
+
+  addBtn.addEventListener('click', async () => {
+    state.sets.push(new Date().toISOString());
+    countNum.classList.remove('pulse');
+    void countNum.offsetWidth;
+    countNum.classList.add('pulse');
+    render();
+    await saveToday();
+    await computeStreak();
+
+    const n = state.sets.length;
+    if (n === GOAL_MIN) flashMessage('최소 목표 달성!');
+    else if (n === GOAL_MAX) flashMessage('최대 목표 달성! 🎉');
+  });
+
+  undoBtn.addEventListener('click', async () => {
+    if (state.sets.length === 0) return;
+    state.sets.pop();
+    render();
+    await saveToday();
+    await computeStreak();
+  });
+
+  loadToday();
+})();
+</script>
+</body>
+</html>
