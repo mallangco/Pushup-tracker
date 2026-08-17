@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -209,6 +208,135 @@
     border: none;
     letter-spacing: 0.05em;
   }
+
+  /* History button in header */
+  .history-btn {
+    font-size: 11px;
+    color: var(--iron);
+    background: #efece1;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    letter-spacing: 0.02em;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .history-btn:active { opacity: 0.7; }
+
+  /* History overlay */
+  .history-view {
+    position: absolute;
+    inset: 0;
+    background: var(--paper);
+    display: none;
+    flex-direction: column;
+    z-index: 10;
+  }
+  .history-view.open { display: flex; }
+  .history-head {
+    padding: 22px 20px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+  .history-title {
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    color: var(--iron);
+    text-transform: uppercase;
+  }
+  .history-close {
+    font-size: 20px;
+    color: var(--iron);
+    background: none;
+    border: none;
+    line-height: 1;
+    padding: 4px 8px;
+  }
+  .history-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px 30px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .history-summary {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .summary-card {
+    flex: 1;
+    background: #efece1;
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .summary-num {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-label {
+    font-size: 10px;
+    color: #8a8676;
+    margin-top: 2px;
+    letter-spacing: 0.02em;
+  }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .history-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #efece1;
+  }
+  .history-row.empty-day { background: transparent; opacity: 0.5; }
+  .history-row-date {
+    width: 64px;
+    font-size: 12px;
+    color: var(--iron);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    flex-shrink: 0;
+  }
+  .history-row-bar-wrap {
+    flex: 1;
+    height: 8px;
+    background: var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .history-row-bar {
+    height: 100%;
+    background: var(--rust);
+    border-radius: 4px;
+  }
+  .history-row-bar.goal-hit { background: var(--olive); }
+  .history-row-count {
+    width: 46px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .history-empty-msg {
+    text-align: center;
+    color: #8a8676;
+    font-size: 13px;
+    padding: 40px 0;
+  }
 </style>
 </head>
 <body>
@@ -218,7 +346,21 @@
       <div class="head-title">PUSH</div>
       <div class="head-date" id="dateLabel">-</div>
     </div>
-    <div class="streak" id="streakLabel"></div>
+    <div>
+      <div class="streak" id="streakLabel"></div>
+      <button class="history-btn" id="historyBtn">기록 보기</button>
+    </div>
+  </div>
+
+  <div class="history-view" id="historyView">
+    <div class="history-head">
+      <div class="history-title">기록</div>
+      <button class="history-close" id="historyClose">×</button>
+    </div>
+    <div class="history-body">
+      <div class="history-summary" id="historySummary"></div>
+      <div class="history-list" id="historyList"></div>
+    </div>
   </div>
 
   <div class="stage">
@@ -372,6 +514,102 @@
     render();
     await saveToday();
     await computeStreak();
+  });
+
+  // ---- History view ----
+  const historyBtn = document.getElementById('historyBtn');
+  const historyClose = document.getElementById('historyClose');
+  const historyView = document.getElementById('historyView');
+  const historySummary = document.getElementById('historySummary');
+  const historyList = document.getElementById('historyList');
+
+  const TRACK_START = new Date(2026, 7, 15); // 2026-08-15 (month is 0-indexed)
+  const weekdayShort = ['일','월','화','수','목','금','토'];
+
+  function daysBetween(a, b) {
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+    const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.round((utcB - utcA) / msPerDay);
+  }
+
+  function keyForOffset(i) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    return {
+      key: d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'),
+      label: (d.getMonth()+1) + '/' + d.getDate() + ' ' + weekdayShort[d.getDay()],
+      isToday: i === 0
+    };
+  }
+
+  async function loadHistory() {
+    historyList.innerHTML = '<div class="history-empty-msg">불러오는 중...</div>';
+    const today = new Date();
+    const totalDays = Math.max(0, daysBetween(TRACK_START, today)); // days from start to today inclusive
+    const days = [];
+    for (let i = 0; i <= totalDays; i++) {
+      const { key, label, isToday } = keyForOffset(i);
+      let sets = 0;
+      if (isToday) {
+        sets = state.sets.length;
+      } else {
+        try {
+          const res = await window.storage.get('pushups:' + key);
+          if (res) {
+            const parsed = JSON.parse(res.value);
+            sets = (parsed.sets && parsed.sets.length) || 0;
+          }
+        } catch (e) {}
+      }
+      days.push({ key, label, sets, isToday });
+    }
+    days.reverse(); // oldest first
+
+    // Summary stats
+    const activeDays = days.filter(d => d.sets > 0);
+    const totalSets = days.reduce((sum, d) => sum + d.sets, 0);
+    const goalDays = days.filter(d => d.sets >= GOAL_MIN).length;
+    const avgSets = activeDays.length ? (totalSets / activeDays.length).toFixed(1) : '0';
+
+    historySummary.innerHTML = '';
+    const cards = [
+      { num: totalSets, label: '총 세트' },
+      { num: goalDays, label: '목표 달성일' },
+      { num: avgSets, label: '평균 세트/일' }
+    ];
+    cards.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'summary-card';
+      card.innerHTML = '<div class="summary-num">' + c.num + '</div><div class="summary-label">' + c.label + '</div>';
+      historySummary.appendChild(card);
+    });
+
+    // List
+    historyList.innerHTML = '';
+    if (activeDays.length === 0) {
+      historyList.innerHTML = '<div class="history-empty-msg">아직 기록이 없어요. 오늘 첫 세트를 채워보세요.</div>';
+      return;
+    }
+    days.forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'history-row' + (d.sets === 0 ? ' empty-day' : '');
+      const pct = Math.min(100, (d.sets / GOAL_MAX) * 100);
+      const barClass = d.sets >= GOAL_MIN ? 'history-row-bar goal-hit' : 'history-row-bar';
+      row.innerHTML =
+        '<div class="history-row-date">' + d.label + (d.isToday ? ' (오늘)' : '') + '</div>' +
+        '<div class="history-row-bar-wrap"><div class="' + barClass + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="history-row-count">' + (d.sets > 0 ? d.sets + '세트' : '-') + '</div>';
+      historyList.appendChild(row);
+    });
+  }
+
+  historyBtn.addEventListener('click', async () => {
+    historyView.classList.add('open');
+    await loadHistory();
+  });
+  historyClose.addEventListener('click', () => {
+    historyView.classList.remove('open');
   });
 
   loadToday();
